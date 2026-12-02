@@ -4,7 +4,7 @@
   const K = window.KickerLogic;
   const KEY = 'kickerliga.v1';
   const META = 'kickerliga.meta';
-  const APP_VERSION = '1.6.4';
+  const APP_VERSION = '1.6.5';
 
   let db = load();
   const ui = { tab: 'spieltag', mdView: 'tische', planView: null, wizard: null, playerId: null, scope: null, historyId: null };
@@ -1014,6 +1014,22 @@
     if (changed) db.matchdays.forEach((m) => (m.updatedAt = Date.now()));
     return changed;
   }
+
+  // iPhone-Home-Bildschirm-App: meldet beim Start eine zu kleine Höhe (Leiste sitzt dann zu weit oben).
+  // Darum Höhe selbst setzen – auf dem iPhone als App mindestens die echte Bildschirmhöhe – und mehrfach nachmessen.
+  function setAppHeight() {
+    let h = window.innerHeight;
+    const standalone = navigator.standalone === true || (window.matchMedia && matchMedia('(display-mode: standalone)').matches);
+    if (standalone && /iPhone|iPod/.test(navigator.userAgent)) {
+      const portrait = window.matchMedia ? matchMedia('(orientation: portrait)').matches : true;
+      h = Math.max(h, portrait ? screen.height : screen.width);
+    }
+    document.documentElement.style.setProperty('--app-h', h + 'px');
+  }
+  setAppHeight();
+  ['resize', 'orientationchange', 'pageshow', 'load'].forEach((ev) => window.addEventListener(ev, setAppHeight));
+  document.addEventListener('visibilitychange', () => { if (!document.hidden) setAppHeight(); });
+  [50, 300, 1000, 2500].forEach((ms) => setTimeout(setAppHeight, ms));
 
   // ---------- Start ----------
   if (navigator.storage && navigator.storage.persist) navigator.storage.persist().catch(() => {});

@@ -15,6 +15,14 @@
   <link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
   <link rel="icon" type="image/png" href="icons/icon-192.png">
   <link rel="stylesheet" href="style.css">
+  <script>
+    /* iPhone-App-Start: echte Bildschirmhöhe sofort setzen (siehe setAppHeight in app.js) */
+    (function () {
+      var h = window.innerHeight, sa = navigator.standalone === true;
+      if (sa && /iPhone|iPod/.test(navigator.userAgent)) h = Math.max(h, window.matchMedia('(orientation: portrait)').matches ? screen.height : screen.width);
+      document.documentElement.style.setProperty('--app-h', h + 'px');
+    })();
+  </script>
 </head>
 <body>
   <header class="topbar">

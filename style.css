@@ -21,7 +21,7 @@ html, body { margin: 0; background: var(--bg); color: var(--text); }
 /* Seitenaufbau ohne „klebende“ Elemente (iPhone-Home-Bildschirm-Apps berechnen position:fixed beim
    Start oft falsch): Kopf oben, scrollender Inhalt in der Mitte, Leiste unten – alles im normalen Fluss. */
 html, body { height: 100%; }
-body { display: flex; flex-direction: column; height: 100vh; height: 100dvh; overflow: hidden; }
+body { display: flex; flex-direction: column; height: 100vh; height: var(--app-h, 100dvh); overflow: hidden; }
 #scroll { flex: 1 1 auto; min-height: 0; overflow-y: auto; overflow-x: hidden; -webkit-overflow-scrolling: touch; overscroll-behavior: contain; }
 body {
   font: 16px/1.45 -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
