@@ -4,7 +4,7 @@
   const K = window.KickerLogic;
   const KEY = 'kickerliga.v1';
   const META = 'kickerliga.meta';
-  const APP_VERSION = '1.6.2';
+  const APP_VERSION = '1.6.3';
 
   let db = load();
   const ui = { tab: 'spieltag', mdView: 'tische', planView: null, wizard: null, playerId: null, scope: null, historyId: null };
@@ -57,6 +57,7 @@
 
   // ---------- Helfer ----------
   const $ = (s) => document.querySelector(s);
+  const toTop = () => { const sc = document.getElementById('scroll'); if (sc) sc.scrollTop = 0; };
   const uid = () => Date.now().toString(36) + Math.random().toString(36).slice(2, 7);
   const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
   const today = () => new Date().toISOString().slice(0, 10);
@@ -694,7 +695,7 @@
   }
 
   const ACT = {
-    tab: (d) => { ui.tab = d.tab; ui.playerId = null; ui.historyId = null; window.scrollTo(0, 0); },
+    tab: (d) => { ui.tab = d.tab; ui.playerId = null; ui.historyId = null; toTop(); },
     closeSheet: (d, el, ev) => { if (ev && el.classList.contains('sheet-backdrop') && ev.target !== el) return false; closeSheet(); return false; },
 
     // Assistent
@@ -802,7 +803,7 @@
       const md = activeMd();
       if (!confirm('Spieltag abschließen? Danach sind die Ergebnisse fest und die Punkte gehen in die Rangliste.')) return false;
       K.finish(md); md.finishedAt = Date.now(); db.activeMatchdayId = null; save();
-      ui.justFinished = md.id; ui.tab = 'mehr'; ui.historyId = md.id; window.scrollTo(0, 0);
+      ui.justFinished = md.id; ui.tab = 'mehr'; ui.historyId = md.id; toTop();
     },
     discardMd: () => {
       if (!confirm('Diesen Spieltag wirklich verwerfen? Alle Ergebnisse dieses Abends gehen verloren.')) return false;
@@ -811,7 +812,7 @@
 
     // Rangliste / Spieler
     scope: (d, el) => { ui.scope = el.value; },
-    openPlayer: (d) => { ui.tab = 'rangliste'; ui.playerId = d.id; if (window.innerWidth < 760) window.scrollTo(0, 0); },
+    openPlayer: (d) => { ui.tab = 'rangliste'; ui.playerId = d.id; if (window.innerWidth < 760) toTop(); },
     closePlayer: () => { ui.playerId = null; },
     addPlayer: () => { const inp = $('#p-new'); if (addPlayerByName(inp.value)) toast('Spieler angelegt'); },
     renamePlayer: (d) => {
@@ -835,7 +836,7 @@
       const name = ($('#s-name').value || '').trim() || 'Saison ' + (db.seasons.length + 1);
       db.seasons.push({ id: uid(), name, start: today(), end: null, updatedAt: Date.now() }); save(); toast(`${name} gestartet`);
     },
-    openHistory: (d) => { ui.tab = 'mehr'; ui.historyId = d.id; ui.justFinished = null; window.scrollTo(0, 0); },
+    openHistory: (d) => { ui.tab = 'mehr'; ui.historyId = d.id; ui.justFinished = null; toTop(); },
     closeHistory: () => { if (ui.justFinished) { ui.tab = 'spieltag'; } ui.historyId = null; ui.justFinished = null; },
     deleteMd: (d) => { if (!confirm('Diesen Spieltag endgültig löschen? Die Punkte verschwinden aus der Rangliste.')) return false; db.matchdays = db.matchdays.filter((m) => m.id !== d.id); ui.historyId = null; save(); },
     export: () => { exportData(); return false; },
@@ -998,24 +999,6 @@
     if (ev.target.id === 'w-new') { ACT.wAdd(); render(); setTimeout(() => $('#w-new') && $('#w-new').focus(), 0); }
     if (ev.target.id === 'p-new') { ACT.addPlayer(); render(); }
   });
-  // iPhone (Home-Bildschirm-App): Nach dem Schließen der Tastatur bleibt die Seite manchmal verschoben
-  // und die untere Leiste „schwebt“. Danach die Ansicht wieder geraderücken.
-  document.addEventListener('focusout', (ev) => {
-    if (!ev.target.matches || !ev.target.matches('input, select, textarea')) return;
-    setTimeout(() => {
-      const a = document.activeElement;
-      if (a && a.matches && a.matches('input, select, textarea')) return; // nächstes Feld hat schon den Fokus
-      window.scrollTo(window.scrollX, window.scrollY);
-      document.body.style.transform = 'translateZ(0)';
-      requestAnimationFrame(() => (document.body.style.transform = ''));
-    }, 120);
-  });
-  if (window.visualViewport) {
-    window.visualViewport.addEventListener('resize', () => {
-      if (Math.abs(window.visualViewport.height - window.innerHeight) < 2) window.scrollTo(window.scrollX, window.scrollY);
-    });
-  }
-
   // Reparatur: Spiel-Besetzungen, die auf unbekannte Spieler zeigen (z. B. aus einem älteren Import),
   // werden anhand des Teams an derselben Stelle korrigiert bzw. verworfen (dann zählt die Team-Besetzung).
   function repairSnapshots() {
