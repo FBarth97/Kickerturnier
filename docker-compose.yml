@@ -1,0 +1,37 @@
+# Kickerliga am PC: App + PostgreSQL-Datenbank.
+# Start:  docker compose up -d --build     → http://localhost:8090
+# Nur von diesem PC erreichbar (127.0.0.1). Die Daten liegen im Docker-Volume "kickerliga-db", nicht in OneDrive.
+name: kickerliga
+
+services:
+  db:
+    image: postgres:18-alpine
+    restart: unless-stopped
+    environment:
+      POSTGRES_DB: kickerliga
+      POSTGRES_USER: kickerliga
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?Bitte zuerst .env mit POSTGRES_PASSWORD anlegen}
+    volumes:
+      - kickerliga-db:/var/lib/postgresql
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U kickerliga -d kickerliga"]
+      interval: 3s
+      timeout: 3s
+      retries: 20
+
+  app:
+    build: .
+    restart: unless-stopped
+    depends_on:
+      db:
+        condition: service_healthy
+    environment:
+      PGHOST: db
+      PGUSER: kickerliga
+      PGPASSWORD: ${POSTGRES_PASSWORD}
+      PGDATABASE: kickerliga
+    ports:
+      - "127.0.0.1:8090:8080"
+
+volumes:
+  kickerliga-db:

@@ -1,0 +1,10 @@
+# Niemals Spieldaten, Sicherungen oder Passwörter ins öffentliche Repo
+*.json
+!manifest.webmanifest
+!server/package.json
+kickerliga-sicherung-*
+.env
+node_modules/
+.claude/
+.DS_Store
+Thumbs.db
