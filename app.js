@@ -4,7 +4,7 @@
   const K = window.KickerLogic;
   const KEY = 'kickerliga.v1';
   const META = 'kickerliga.meta';
-  const APP_VERSION = '1.6.0';
+  const APP_VERSION = '1.6.1';
 
   let db = load();
   const ui = { tab: 'spieltag', mdView: 'tische', planView: null, wizard: null, playerId: null, scope: null, historyId: null };
@@ -996,6 +996,23 @@
     if (ev.target.id === 'w-new') { ACT.wAdd(); render(); setTimeout(() => $('#w-new') && $('#w-new').focus(), 0); }
     if (ev.target.id === 'p-new') { ACT.addPlayer(); render(); }
   });
+  // iPhone (Home-Bildschirm-App): Nach dem Schließen der Tastatur bleibt die Seite manchmal verschoben
+  // und die untere Leiste „schwebt“. Danach die Ansicht wieder geraderücken.
+  document.addEventListener('focusout', (ev) => {
+    if (!ev.target.matches || !ev.target.matches('input, select, textarea')) return;
+    setTimeout(() => {
+      const a = document.activeElement;
+      if (a && a.matches && a.matches('input, select, textarea')) return; // nächstes Feld hat schon den Fokus
+      window.scrollTo(window.scrollX, window.scrollY);
+      document.body.style.transform = 'translateZ(0)';
+      requestAnimationFrame(() => (document.body.style.transform = ''));
+    }, 120);
+  });
+  if (window.visualViewport) {
+    window.visualViewport.addEventListener('resize', () => {
+      if (Math.abs(window.visualViewport.height - window.innerHeight) < 2) window.scrollTo(window.scrollX, window.scrollY);
+    });
+  }
 
   // ---------- Start ----------
   if (navigator.storage && navigator.storage.persist) navigator.storage.persist().catch(() => {});
