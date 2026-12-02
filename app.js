@@ -4,7 +4,7 @@
   const K = window.KickerLogic;
   const KEY = 'kickerliga.v1';
   const META = 'kickerliga.meta';
-  const APP_VERSION = '1.6.3';
+  const APP_VERSION = '1.6.4';
 
   let db = load();
   const ui = { tab: 'spieltag', mdView: 'tische', planView: null, wizard: null, playerId: null, scope: null, historyId: null };
@@ -1017,7 +1017,16 @@
 
   // ---------- Start ----------
   if (navigator.storage && navigator.storage.persist) navigator.storage.persist().catch(() => {});
-  if ('serviceWorker' in navigator && location.protocol !== 'file:') navigator.serviceWorker.register('sw.js').catch(() => {});
+  if ('serviceWorker' in navigator && location.protocol !== 'file:') {
+    // Neue Version: sw.js nie aus dem Browser-Cache holen, und sobald die neue Version übernimmt, einmal neu laden
+    const hadController = !!navigator.serviceWorker.controller;
+    let reloaded = false;
+    navigator.serviceWorker.addEventListener('controllerchange', () => {
+      if (!hadController || reloaded || activeMd() && document.querySelector('.sheet')) return; // nicht mitten in einer Eingabe
+      reloaded = true; location.reload();
+    });
+    navigator.serviceWorker.register('sw.js', { updateViaCache: 'none' }).then((r) => r.update()).catch(() => {});
+  }
   if (repairSnapshots()) save();
   render();
   detectServer();
