@@ -4,7 +4,7 @@
   const K = window.KickerLogic;
   const KEY = 'kickerliga.v1';
   const META = 'kickerliga.meta';
-  const APP_VERSION = '1.6.5';
+  const APP_VERSION = '1.6.6';
 
   let db = load();
   const ui = { tab: 'spieltag', mdView: 'tische', planView: null, wizard: null, playerId: null, scope: null, historyId: null };
@@ -102,6 +102,7 @@
     document.querySelectorAll('#tabbar button').forEach((b) => b.classList.toggle('active', b.dataset.tab === ui.tab));
     $('#view').classList.toggle('wide', ui.tab === 'rangliste' || (ui.tab === 'spieltag' && ['baum', 'tische'].includes(ui.mdView) && !!activeMd()));
     $('#view').innerHTML = (VIEWS[ui.tab] || VIEWS.spieltag)();
+    fitBracketText();
   }
 
   const VIEWS = {
@@ -377,43 +378,62 @@
       '<p class="small muted">Die besten 4 jeder Gruppe (über der Linie) kommen ins Doppel-K.-o.</p>';
   }
 
+  // Beschriftungen im K.-o.-Baum, die breiter als ihre Box sind, passend zusammenschieben
+  function fitBracketText() {
+    document.querySelectorAll('svg.bracket text[data-max]').forEach((t) => {
+      const max = +t.getAttribute('data-max');
+      try {
+        if (t.getComputedTextLength() > max) { t.setAttribute('textLength', max); t.setAttribute('lengthAdjust', 'spacingAndGlyphs'); }
+      } catch (e) { /* nicht sichtbar → egal */ }
+    });
+  }
+
   // Grafischer Doppel-K.-o.-Baum (SVG, auf dem Handy seitlich scrollbar)
   function bracketSvg(md) {
     const ko = {};
     md.games.filter((g) => g.phase === 'K').forEach((g) => (ko[g.no] = g));
-    const W = 150, H = 58, X = [10, 180, 350, 520, 690];
-    const pos = { 4: [0, 30], 3: [0, 100], 8: [1, 65], 2: [0, 230], 1: [0, 300], 7: [1, 230], 6: [1, 300], 10: [2, 265], 11: [3, 265], 12: [4, 150], 5: [1, 410], 9: [2, 410] };
+    // Breitere Boxen; alle Beschriftungen bekommen eine Maximalbreite (data-max), die fitBracketText()
+    // nach dem Zeichnen durchsetzt – so ragt auf keinem Handy Schrift über den Rand.
+    const W = 184, H = 62, GAP = 24, PAD = 9;
+    const X = [10, 10 + (W + GAP), 10 + 2 * (W + GAP), 10 + 3 * (W + GAP), 10 + 4 * (W + GAP)];
+    const VW = X[4] + W + 10;
+    const pos = { 4: [0, 30], 3: [0, 104], 8: [1, 67], 2: [0, 236], 1: [0, 310], 7: [1, 236], 6: [1, 310], 10: [2, 273], 11: [3, 273], 12: [4, 154], 5: [1, 420], 9: [2, 420] };
     const kind = { 4: 'ob', 3: 'ob', 8: 'ob', 12: 'fin', 5: 'pl', 9: 'pl' };
-    const title = { 8: 'OB-Finale', 11: 'UB-Finale', 12: 'Finale', 5: 'Platz 7/8', 9: 'Platz 5/6', 10: 'V = Platz 4' };
+    const title = { 8: 'OB-Finale', 11: 'UB-Finale', 12: 'Finale', 5: 'Platz 7/8', 9: 'Platz 5/6', 10: 'V → Platz 4' };
     const short = (no) => {
       const t = team(md, no); if (!t) return '';
-      const s = t.joker ? pname(t.players[0]) + '+J' : t.players.map(pname).join('/');
-      return s.length > 13 ? s.slice(0, 12) + '…' : s;
+      const s = t.joker ? pname(t.players[0]) + ' + J' : t.players.map(pname).join(' / ');
+      return s.length > 18 ? s.slice(0, 17) + '…' : s;
     };
-    const srcShort = (s) => (s[0] === 'g' ? `${s.slice(2)}. Gr. ${s[1]}` : (s[0] === 'W' ? 'S' : 'V') + ' Spiel ' + s.slice(1));
+    const srcShort = (s) => (s[0] === 'g' ? `${s.slice(2)}. Gruppe ${s[1]}` : (s[0] === 'W' ? 'Sieger' : 'Verlierer') + ' Spiel ' + s.slice(1));
     const box = (no) => {
       const g = ko[no], [c, y] = pos[no], x = X[c];
       const w = K.winner(g);
+      const done = g.status === 'done';
       const row = (i, ty) => {
         const t = i === 1 ? g.t1 : g.t2, sc = i === 1 ? g.g1 : g.g2;
         const lbl = t != null ? `${t} · ${esc(short(t))}` : esc(srcShort(i === 1 ? g.srcA : g.srcB));
-        const cls = g.status === 'done' ? (t === w ? 'win' : 'lose') : t != null ? '' : 'm';
-        return `<text x="${x + 8}" y="${ty}" class="${cls}">${lbl}</text>${g.status === 'done' ? `<text x="${x + W - 8}" y="${ty}" text-anchor="end" class="${cls}">${sc}</text>` : ''}`;
+        const cls = done ? (t === w ? 'win' : 'lose') : t != null ? '' : 'm';
+        return `<text x="${x + PAD}" y="${ty}" class="${cls}" data-max="${W - 2 * PAD - (done ? 22 : 0)}">${lbl}</text>${done ? `<text x="${x + W - PAD}" y="${ty}" text-anchor="end" class="${cls}">${sc}</text>` : ''}`;
       };
-      const st = g.status === 'running' ? ` · Tisch ${g.table}` : '';
+      const run = g.status === 'running';
       return `<g class="bk ${kind[no] || 'ub'} ${g.status}" data-act="openGame" data-id="${g.id}">
         <rect x="${x}" y="${y}" width="${W}" height="${H}" rx="8"/>
-        <text x="${x + 8}" y="${y + 15}" class="h">Spiel ${no}${title[no] ? ' · ' + title[no] : ''}${st}</text>
-        ${row(1, y + 33)}${row(2, y + 50)}</g>`;
+        <text x="${x + PAD}" y="${y + 16}" class="h" data-max="${W - 2 * PAD - (run ? 52 : 0)}">Spiel ${no}${title[no] ? ' · ' + title[no] : ''}</text>
+        ${run ? `<text x="${x + W - PAD}" y="${y + 16}" text-anchor="end" class="h run">Tisch ${g.table}</text>` : ''}
+        ${row(1, y + 36)}${row(2, y + 54)}</g>`;
     };
-    const path = (d) => `<path d="${d}" class="ln"/>`;
-    const lines = [
-      'M160 59 H170 V94 H180', 'M160 129 H170', 'M330 94 H680 V179 H690',
-      'M160 259 H180', 'M160 329 H180', 'M330 259 H340 V294 H350', 'M330 329 H340 V294',
-      'M500 294 H520', 'M670 294 H680 V179',
-    ].map(path).join('');
-    return `<div class="bracket-wrap"><svg class="bracket" viewBox="0 0 850 480" role="img" aria-label="Doppel-K.-o.-Baum">
-      <text x="10" y="18" class="sec">Oberes Bracket</text><text x="10" y="218" class="sec">Unteres Bracket</text><text x="10" y="400" class="sec">Platzierung</text>
+    // Verbindungslinien aus den Box-Positionen berechnen
+    const mid = (no) => pos[no][1] + H / 2;
+    const right = (no) => X[pos[no][0]] + W;
+    const left = (no) => X[pos[no][0]];
+    const elbow = (a, b, to) => { const xm = right(a) + GAP / 2; return `M${right(a)} ${mid(a)} H${xm} V${mid(to)} H${left(to)} M${right(b)} ${mid(b)} H${xm}`; };
+    const straight = (a, to) => `M${right(a)} ${mid(a)} H${left(to)}`;
+    const toFinal = (a) => { const xm = left(12) - GAP / 2; return `M${right(a)} ${mid(a)} H${xm} V${mid(12)} H${left(12)}`; };
+    const lines = [elbow(4, 3, 8), straight(2, 7), straight(1, 6), elbow(7, 6, 10), straight(10, 11), toFinal(8), toFinal(11)]
+      .map((d) => `<path d="${d}" class="ln"/>`).join('');
+    return `<div class="bracket-wrap"><svg class="bracket" viewBox="0 0 ${VW} 500" role="img" aria-label="Doppel-K.-o.-Baum">
+      <text x="10" y="18" class="sec">Oberes Bracket</text><text x="10" y="224" class="sec">Unteres Bracket</text><text x="10" y="410" class="sec">Platzierung</text>
       ${lines}${Object.keys(pos).map((n) => box(+n)).join('')}</svg></div>`;
   }
 
