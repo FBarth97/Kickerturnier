@@ -1,5 +1,5 @@
 /* Service Worker: macht die App offline nutzbar. Speichert nur App-Dateien, keine Spieldaten. */
-const CACHE = 'kickerliga-v10';
+const CACHE = 'kickerliga-v11';
 const FILES = ['./', 'index.html', 'style.css', 'logic.js', 'app.js', 'manifest.webmanifest',
   'icons/apple-touch-icon.png', 'icons/icon-192.png', 'icons/icon-512.png', 'icons/icon-maskable-512.png'];
 

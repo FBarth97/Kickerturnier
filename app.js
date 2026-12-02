@@ -4,7 +4,7 @@
   const K = window.KickerLogic;
   const KEY = 'kickerliga.v1';
   const META = 'kickerliga.meta';
-  const APP_VERSION = '1.6.1';
+  const APP_VERSION = '1.6.2';
 
   let db = load();
   const ui = { tab: 'spieltag', mdView: 'tische', planView: null, wizard: null, playerId: null, scope: null, historyId: null };
@@ -48,6 +48,7 @@
       const localHas = db.players.length || db.matchdays.length;
       if (serverEmpty && localHas && confirm('Die PC-Datenbank ist noch leer. Die Daten aus diesem Browser hineinkopieren?')) pushServer();
       else { db = s; try { localStorage.setItem(KEY, JSON.stringify(db)); } catch (e) { /* egal */ } }
+      if (repairSnapshots()) save();
       render();
     } catch (e) { /* kein Server → Handy-Betrieb */ }
   }
@@ -955,6 +956,7 @@
     inc.matchdays.forEach((m0) => {
       const m = JSON.parse(JSON.stringify(m0));
       m.teams.forEach((t) => (t.players = t.players.map(resolve)));
+      m.games.forEach((g) => { if (g.p1) g.p1 = g.p1.map(resolve); if (g.p2) g.p2 = g.p2.map(resolve); }); // Spiel-Besetzung mit umschreiben
       m.seasonId = seasonOf(m.seasonId);
       const i = db.matchdays.findIndex((x) => x.id === m.id);
       if (i < 0) { db.matchdays.push(m); nM++; }
@@ -1014,9 +1016,26 @@
     });
   }
 
+  // Reparatur: Spiel-Besetzungen, die auf unbekannte Spieler zeigen (z. B. aus einem älteren Import),
+  // werden anhand des Teams an derselben Stelle korrigiert bzw. verworfen (dann zählt die Team-Besetzung).
+  function repairSnapshots() {
+    const known = new Set(db.players.map((p) => p.id));
+    let changed = false;
+    db.matchdays.forEach((m) => m.games.forEach((g) => ['p1', 'p2'].forEach((k, i) => {
+      const snap = g[k];
+      if (!snap || snap.every((p) => known.has(p))) return;
+      const t = m.teams.find((x) => x.no === (i === 0 ? g.t1 : g.t2));
+      g[k] = t && t.players.length === snap.length ? t.players.slice() : null;
+      changed = true;
+    })));
+    if (changed) db.matchdays.forEach((m) => (m.updatedAt = Date.now()));
+    return changed;
+  }
+
   // ---------- Start ----------
   if (navigator.storage && navigator.storage.persist) navigator.storage.persist().catch(() => {});
   if ('serviceWorker' in navigator && location.protocol !== 'file:') navigator.serviceWorker.register('sw.js').catch(() => {});
+  if (repairSnapshots()) save();
   render();
   detectServer();
 })();
